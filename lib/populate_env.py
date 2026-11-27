@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 lib/populate_env.py - find the Rekordbox paths/key the analysis scripts need and write them into .env.
 
@@ -19,6 +18,7 @@ Every path that could not be found is listed at the end so you know what to fill
 Run:  SETUP runs it (inside the project .venv); by hand:  python -m lib.populate_env   (add --force to overwrite working values too,
                                               --no-download to never download ffmpeg)
 """
+
 import argparse
 import logging
 import os
@@ -85,7 +85,7 @@ def pyrekordbox_database_path():
         from pyrekordbox.config import get_config
     except ImportError:
         return None, "pyrekordbox not installed"
-    for section in ("rekordbox7", "rekordbox6"):      # same preference order pyrekordbox uses
+    for section in ("rekordbox7", "rekordbox6"):  # same preference order pyrekordbox uses
         try:
             configured_path = get_config(section).get("db_path")
         except Exception:
@@ -141,7 +141,7 @@ def try_open(database_path, key=""):
         keyword_arguments["key"] = key
     try:
         database = RekordboxDatabase(**keyword_arguments)
-    except Exception as e:                                  # wrong key, missing sqlcipher, ...
+    except Exception as e:  # wrong key, missing sqlcipher, ...
         return False, f"{type(e).__name__}: {e}"
     try:
         database.close()
@@ -169,6 +169,7 @@ def builtin_key():
     """Fallback: pyrekordbox's own obfuscated key blob (pyrekordbox >= 0.4/0.5 layout)."""
     try:
         from pyrekordbox.utils import deobfuscate
+
         try:
             from pyrekordbox.masterdb.database import BLOB
         except ImportError:
@@ -282,14 +283,13 @@ def main():
     for setting_name, default, comment in DEFAULTS:
         if setting_name not in current_values and not any(re.match(rf"^\s*{setting_name}\s*=", line_text) for line_text in lines):
             lines += ["", *comment.split("\n"), f"{setting_name}={default}"]
-    for setting_name in REQUIRED:                               # keep the key present (empty) for easy hand-editing
+    for setting_name in REQUIRED:  # keep the key present (empty) for easy hand-editing
         if not any(re.match(rf"^\s*{setting_name}\s*=", line_text) for line_text in lines):
             lines.insert(1 if lines else 0, f"{setting_name}=")
     if arguments.env.exists():
         shutil.copy2(arguments.env, arguments.env.with_name(arguments.env.name + ".bak"))
-    arguments.env.write_text(("\r\n" if crlf or os.name == "nt" else "\n").join(lines) + ("\r\n" if crlf or os.name == "nt" else "\n"),
-                     encoding="utf-8", newline="")
-    print(f"\nWrote {arguments.env}" + (f" (previous version saved as {arguments.env.name}.bak)" if arguments.env.with_name(arguments.env.name + '.bak').exists() else ""))
+    arguments.env.write_text(("\r\n" if crlf or os.name == "nt" else "\n").join(lines) + ("\r\n" if crlf or os.name == "nt" else "\n"), encoding="utf-8", newline="")
+    print(f"\nWrote {arguments.env}" + (f" (previous version saved as {arguments.env.name}.bak)" if arguments.env.with_name(arguments.env.name + ".bak").exists() else ""))
 
     # --- what is left
     if missing:

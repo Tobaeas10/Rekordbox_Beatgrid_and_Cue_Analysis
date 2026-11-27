@@ -11,6 +11,7 @@ container headers: it measures what Rekordbox actually did with each file.
   python dev/tools/measure_timeline_offset.py REPORT.json
 Writes timeline_offset_report.txt next to the script. Needs numpy, scipy, ffmpeg/ffprobe; Rekordbox may stay open.
 """
+
 import json
 import struct
 import sys
@@ -29,8 +30,7 @@ measure = grid_pipeline.measure_waveform_offset
 
 
 def main():
-    report_path = Path(sys.argv[1]) if len(sys.argv) > 1 else next(
-        (Path(candidate_path) for candidate_path in ("eval_out/eval_report.json", "eval_report.json") if Path(candidate_path).exists()), None)
+    report_path = Path(sys.argv[1]) if len(sys.argv) > 1 else next((Path(candidate_path) for candidate_path in ("eval_out/eval_report.json", "eval_report.json") if Path(candidate_path).exists()), None)
     if report_path is None or not report_path.exists():
         sys.exit("no eval_report.json found; pass its path")
     lines = []
@@ -47,8 +47,7 @@ def main():
             offset_ms, correlation, runner_up_correlation = measure(waveform_values, samples, sample_rate)
             sections = [section for section in track_record.get("sections", []) if "offset_mod_half_beat_ms" in section]
             beat = f"{sections[-1]['offset_mod_half_beat_ms']:+7.1f}" if sections else "   n/a"
-            line = (f"{name:48s} {Path(track_record['path']).suffix:5s} | waveform offset {offset_ms:+7.1f} ms (corr {correlation:.2f}, runner-up {runner_up_correlation:.2f}, {kind}) "
-                    f"| beat-based offset (mod T/2) {beat} ms | in units of 25.057 ms: {offset_ms / 25.057:+.2f}")
+            line = f"{name:48s} {Path(track_record['path']).suffix:5s} | waveform offset {offset_ms:+7.1f} ms (corr {correlation:.2f}, runner-up {runner_up_correlation:.2f}, {kind}) " f"| beat-based offset (mod T/2) {beat} ms | in units of 25.057 ms: {offset_ms / 25.057:+.2f}"
         except Exception as e:
             line = f"{name:48s} ERROR {e!r}"
         print(line, flush=True)

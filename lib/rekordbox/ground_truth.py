@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 ground_truth.py (was fetch_examples.py; CLI now dev/tools/export_ground_truth_examples.py) - copy example tracks plus beat grid ground truth out of the Rekordbox database.
 
@@ -10,6 +9,7 @@ Ground truth logic: hot cues sit on the first beat of a bar, memory cues on beat
 grid is fitted through them (bpm snapped to a whole number when within --bpm-snap-tolerance), then
 Rekordbox's own PQTZ grid is compared against that fit.
 """
+
 import argparse
 import json
 import math
@@ -25,10 +25,7 @@ from types import SimpleNamespace
 from lib.paths import load_env  # noqa: F401  (re-exported)
 from lib.rekordbox import anlz_files
 from lib.rekordbox import database as rekordbox_database
-from lib.rekordbox.database import (DjmdContent, DjmdCue, DjmdPlaylist, DjmdSongPlaylist, artist_of,  # noqa: F401
-                                    find_by_path, find_by_text, norm_path, playlist_rows)
-
-
+from lib.rekordbox.database import DjmdContent, DjmdCue, DjmdPlaylist, DjmdSongPlaylist, artist_of, find_by_path, find_by_text, norm_path, playlist_rows  # noqa: F401
 
 EXTRA_TRACKS = ["Tabarnak - Strawman", "Automhate - Smooth Operator"]  # tempo change tracks, always exported with raw ANLZ files
 MAIN_TRACK = r"C:\Users\Tobae\Downloads\_rekordbox\Collection\Subfiltronik - Blockz (Shockz Remix).m4a"
@@ -97,8 +94,7 @@ def fit_lattice(times, period_hint):
         return None
     anchor_ms, period = fit_result
     residuals = [cue_time - (anchor_ms + lattice_index * period) for cue_time, lattice_index in zip(sorted_times, lattice_indices)]
-    return dict(t0=anchor_ms, period=period, k=lattice_indices, n=len(sorted_times), rms=math.sqrt(sum(residual * residual for residual in residuals) / len(residuals)),
-                max_abs=max(abs(residual) for residual in residuals))
+    return dict(t0=anchor_ms, period=period, k=lattice_indices, n=len(sorted_times), rms=math.sqrt(sum(residual * residual for residual in residuals) / len(residuals)), max_abs=max(abs(residual) for residual in residuals))
 
 
 def snap_fit(times, lattice_indices, period):
@@ -125,9 +121,7 @@ def ground_truth(hot_cue_times, memory_cue_times, bpm_hint, snap_tolerance):
     bpm_free = unit * 60000.0 / fit["period"]
     bpm_round = float(round(bpm_free))
     snapped = abs(bpm_free - bpm_round) <= snap_tolerance
-    result = dict(source="hot cues (bar starts)" if bars else "all cues (beats)", n_cues=fit["n"],
-               bpm_free=bpm_free, bpm_whole=bpm_round, snapped=snapped,
-               free_rms_ms=fit["rms"], free_max_ms=fit["max_abs"])
+    result = dict(source="hot cues (bar starts)" if bars else "all cues (beats)", n_cues=fit["n"], bpm_free=bpm_free, bpm_whole=bpm_round, snapped=snapped, free_rms_ms=fit["rms"], free_max_ms=fit["max_abs"])
     bpm = bpm_round if snapped else bpm_free
     period = unit * 60000.0 / bpm
     sorted_times = sorted(set(fit_times))
@@ -147,8 +141,7 @@ def compare_grid(beats, ground_truth_grid):
     beat_milliseconds, anchor_ms = ground_truth_grid["beat_ms"], ground_truth_grid["t0_ms"]
     offsets = [((beat[2] - anchor_ms + beat_milliseconds / 2) % beat_milliseconds) - beat_milliseconds / 2 for beat in beats]
     count = len(offsets)
-    return dict(median=percentile(offsets, 0.5), p05=percentile(offsets, 0.05), p95=percentile(offsets, 0.95),
-                first=offsets[0], middle=offsets[count // 2], last=offsets[-1], worst=max(offsets, key=abs))
+    return dict(median=percentile(offsets, 0.5), p05=percentile(offsets, 0.05), p95=percentile(offsets, 0.95), first=offsets[0], middle=offsets[count // 2], last=offsets[-1], worst=max(offsets, key=abs))
 
 
 # ---------------------------------------------------------------------------------------
@@ -170,8 +163,7 @@ def collect(database, share, row):
         if cue_row.rb_local_deleted or cue_row.InMsec is None or cue_row.InMsec < 0:
             continue
         loop_end_ms = cue_row.OutMsec if cue_row.OutMsec not in rekordbox_database.NONE_LOOP and cue_row.OutMsec >= 0 else None
-        cues.append(dict(kind=cue_row.Kind, label=("memory" if cue_row.Kind == 0 else "hot " + chr(64 + cue_row.Kind) if 1 <= cue_row.Kind <= 26 else str(cue_row.Kind)),
-                         in_ms=cue_row.InMsec, out_ms=loop_end_ms, comment=cue_row.Comment or ""))
+        cues.append(dict(kind=cue_row.Kind, label=("memory" if cue_row.Kind == 0 else "hot " + chr(64 + cue_row.Kind) if 1 <= cue_row.Kind <= 26 else str(cue_row.Kind)), in_ms=cue_row.InMsec, out_ms=loop_end_ms, comment=cue_row.Comment or ""))
     cues.sort(key=lambda cue: cue["in_ms"])
     return dict(row=row, src=source_path, files=files, beats=beats, cues=cues)
 
@@ -189,20 +181,30 @@ def describe(info, snap_tolerance):
     cue_versus_beat_offsets = []
     if times:
         import bisect
+
         for cue in cues:
             i = bisect.bisect_left(times, cue["in_ms"])
             candidate_indices = [j for j in (i - 1, i) if 0 <= j < len(times)]
             j = min(candidate_indices, key=lambda j: abs(times[j] - cue["in_ms"]))
-            cue_versus_beat_offsets.append(dict(label=cue["label"], in_ms=cue["in_ms"], nearest_rb_beat_ms=times[j],
-                                  beat_in_bar=beats[j][0], offset_ms=cue["in_ms"] - times[j]))
+            cue_versus_beat_offsets.append(dict(label=cue["label"], in_ms=cue["in_ms"], nearest_rb_beat_ms=times[j], beat_in_bar=beats[j][0], offset_ms=cue["in_ms"] - times[j]))
     return dict(
-        id=str(row.ID), path=str(info["src"]), artist=artist_of(row), title=row.Title, file_type=row.FileType,
-        length_s=row.Length, sample_rate=row.SampleRate, bit_rate=row.BitRate, rekordbox_bpm=database_bpm,
+        id=str(row.ID),
+        path=str(info["src"]),
+        artist=artist_of(row),
+        title=row.Title,
+        file_type=row.FileType,
+        length_s=row.Length,
+        sample_rate=row.SampleRate,
+        bit_rate=row.BitRate,
+        rekordbox_bpm=database_bpm,
         anlz={anlz_name: str(anlz_path) for anlz_name, anlz_path in info["files"].items()},
-        rb_grid=dict(n_beats=len(beats), tempos_bpm=[tempo / 100.0 for tempo in tempos], first_beat_ms=beats[0][2],
-                     first_downbeat_ms=first_downbeat_ms, last_beat_ms=beats[-1][2], beats=[list(beat) for beat in beats]),
-        cues=cues, cue_vs_rb_grid=cue_versus_beat_offsets, ground_truth=ground_truth_grid, rb_vs_ground_truth=grid_comparison,
-        itunsmpb=itunsmpb(info["src"]) if info["src"].suffix.lower() in (".m4a", ".mp4", ".aac") else None)
+        rb_grid=dict(n_beats=len(beats), tempos_bpm=[tempo / 100.0 for tempo in tempos], first_beat_ms=beats[0][2], first_downbeat_ms=first_downbeat_ms, last_beat_ms=beats[-1][2], beats=[list(beat) for beat in beats]),
+        cues=cues,
+        cue_vs_rb_grid=cue_versus_beat_offsets,
+        ground_truth=ground_truth_grid,
+        rb_vs_ground_truth=grid_comparison,
+        itunsmpb=itunsmpb(info["src"]) if info["src"].suffix.lower() in (".m4a", ".mp4", ".aac") else None,
+    )
 
 
 def format_one_decimal(value):
@@ -211,38 +213,33 @@ def format_one_decimal(value):
 
 def write_md(track_data, path, source_description):
     lines = [f"# {track_data['artist']} - {track_data['title']}", "", f"Source: {source_description}", ""]
-    lines += [f"- file: `{track_data['path']}`", f"- Rekordbox row ID: {track_data['id']}, file type code {track_data['file_type']}, "
-          f"{track_data['sample_rate']} Hz, {track_data['bit_rate']} kbps, {track_data['length_s']} s",
-          f"- Rekordbox BPM (database): {track_data['rekordbox_bpm']}"]
+    lines += [f"- file: `{track_data['path']}`", f"- Rekordbox row ID: {track_data['id']}, file type code {track_data['file_type']}, " f"{track_data['sample_rate']} Hz, {track_data['bit_rate']} kbps, {track_data['length_s']} s", f"- Rekordbox BPM (database): {track_data['rekordbox_bpm']}"]
     for anlz_name, anlz_path in track_data["anlz"].items():
         lines.append(f"- ANLZ {anlz_name}: `{anlz_path}`")
     if track_data["itunsmpb"]:
         lines.append(f"- iTunSMPB priming {track_data['itunsmpb']['priming']} samples (Rekordbox ignores it, see handoff notes)")
     grid = track_data["rb_grid"]
-    lines += ["", "## Rekordbox's own grid (PQTZ in .DAT)", "",
-          f"- beats: {grid['n_beats']}, tempo values (bpm): {grid['tempos_bpm']}",
-          f"- first beat {grid['first_beat_ms']} ms, first downbeat {grid['first_downbeat_ms']} ms, last beat {grid['last_beat_ms']} ms",
-          f"- first 8 beats (beat-in-bar, ms): {[(beat[0], beat[2]) for beat in grid['beats'][:8]]}"]
+    lines += ["", "## Rekordbox's own grid (PQTZ in .DAT)", "", f"- beats: {grid['n_beats']}, tempo values (bpm): {grid['tempos_bpm']}", f"- first beat {grid['first_beat_ms']} ms, first downbeat {grid['first_downbeat_ms']} ms, last beat {grid['last_beat_ms']} ms", f"- first 8 beats (beat-in-bar, ms): {[(beat[0], beat[2]) for beat in grid['beats'][:8]]}"]
     ground_truth_grid = track_data["ground_truth"]
     lines += ["", "## Ground truth implied by cues", ""]
     if not ground_truth_grid:
         lines.append("Not enough cues to fit a grid.")
     else:
-        lines += [f"- from: {ground_truth_grid['source']}, {ground_truth_grid['n_cues']} distinct cue times",
-              f"- free-fit bpm {ground_truth_grid['bpm_free']:.4f} (rms {ground_truth_grid['free_rms_ms']:.2f} ms, max {ground_truth_grid['free_max_ms']:.2f} ms); "
-              f"whole-number bpm {ground_truth_grid['bpm_whole']:.0f}, snapped: {ground_truth_grid['snapped']}",
-              f"- **used grid: {ground_truth_grid['bpm']:.4f} bpm, beat {ground_truth_grid['beat_ms']:.3f} ms, anchor {ground_truth_grid['t0_ms']:.2f} ms** "
-              f"(fit rms {ground_truth_grid['fit_rms_ms']:.2f} ms, max {ground_truth_grid['fit_max_ms']:.2f} ms; cue times are integer ms, so about 0.3 ms rms is the floor)"]
+        lines += [
+            f"- from: {ground_truth_grid['source']}, {ground_truth_grid['n_cues']} distinct cue times",
+            f"- free-fit bpm {ground_truth_grid['bpm_free']:.4f} (rms {ground_truth_grid['free_rms_ms']:.2f} ms, max {ground_truth_grid['free_max_ms']:.2f} ms); " f"whole-number bpm {ground_truth_grid['bpm_whole']:.0f}, snapped: {ground_truth_grid['snapped']}",
+            f"- **used grid: {ground_truth_grid['bpm']:.4f} bpm, beat {ground_truth_grid['beat_ms']:.3f} ms, anchor {ground_truth_grid['t0_ms']:.2f} ms** " f"(fit rms {ground_truth_grid['fit_rms_ms']:.2f} ms, max {ground_truth_grid['fit_max_ms']:.2f} ms; cue times are integer ms, so about 0.3 ms rms is the floor)",
+        ]
         comparison = track_data["rb_vs_ground_truth"]
         if comparison:
-            lines += [f"- Rekordbox beats minus this grid (ms): median {format_one_decimal(comparison['median'])}, 5-95% {format_one_decimal(comparison['p05'])}..{format_one_decimal(comparison['p95'])}, "
-                  f"first {format_one_decimal(comparison['first'])}, middle {format_one_decimal(comparison['middle'])}, last {format_one_decimal(comparison['last'])}, worst {format_one_decimal(comparison['worst'])}"]
+            lines += [
+                f"- Rekordbox beats minus this grid (ms): median {format_one_decimal(comparison['median'])}, 5-95% {format_one_decimal(comparison['p05'])}..{format_one_decimal(comparison['p95'])}, " f"first {format_one_decimal(comparison['first'])}, middle {format_one_decimal(comparison['middle'])}, last {format_one_decimal(comparison['last'])}, worst {format_one_decimal(comparison['worst'])}"
+            ]
     lines += ["", "## Cues", "", "| type | time ms | loop end ms | comment | nearest RB beat ms | beat in bar | cue minus RB beat |", "|---|---|---|---|---|---|---|"]
     offsets_by_cue = {(matching_row["label"], matching_row["in_ms"]): matching_row for matching_row in track_data["cue_vs_rb_grid"]}
     for cue in track_data["cues"]:
         matching_row = offsets_by_cue.get((cue["label"], cue["in_ms"]), {})
-        lines.append(f"| {cue['label']} | {cue['in_ms']} | {cue['out_ms'] if cue['out_ms'] is not None else ''} | {cue['comment']} | "
-                 f"{matching_row.get('nearest_rb_beat_ms', '')} | {matching_row.get('beat_in_bar', '')} | {matching_row.get('offset_ms', '')} |")
+        lines.append(f"| {cue['label']} | {cue['in_ms']} | {cue['out_ms'] if cue['out_ms'] is not None else ''} | {cue['comment']} | " f"{matching_row.get('nearest_rb_beat_ms', '')} | {matching_row.get('beat_in_bar', '')} | {matching_row.get('offset_ms', '')} |")
     if not track_data["cues"]:
         lines.append("| (none) | | | | | | |")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -256,5 +253,3 @@ def export(info, track_data, folder, source_description, copy_raw_files):
     if copy_raw_files:
         for extension, file_path in info["files"].items():
             shutil.copy2(file_path, folder / file_path.name)
-
-

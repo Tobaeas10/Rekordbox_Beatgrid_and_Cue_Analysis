@@ -1,5 +1,16 @@
 """Track selection shared by the beatgrid and cue scripts (added-since, id/range/playlist/name filters)."""
+
 from datetime import datetime, timedelta
+
+
+def add_selection_arguments(argument_parser):
+    """The options that choose the tracks; identical in the grid, genre and cue steps (read by select() and describe())."""
+    argument_parser.add_argument("--since-hours", type=float, default=8)
+    argument_parser.add_argument("--from", dest="date_from")
+    argument_parser.add_argument("--to", dest="date_to")
+    argument_parser.add_argument("--playlist", action="append")
+    argument_parser.add_argument("--names")
+
 
 def added_at(row):
     for column_name in ("created_at", "DateCreated", "StockDate"):

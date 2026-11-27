@@ -1,10 +1,14 @@
 """Rekordbox master.db access and track lookup helpers (copied unchanged from the m4a converter project's
 the m4a converter and from the ground-truth exporter; the m4a project keeps its own copy)."""
+
 import json
+import logging
 import os
+import shutil
 import struct
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from lib import ffmpeg_tools
@@ -15,6 +19,7 @@ try:
     from pyrekordbox.masterdb import ContentCue, DjmdContent, DjmdCue
 except ImportError:  # pyrekordbox < 0.5
     from pyrekordbox import Rekordbox6Database as RekordboxDatabase
+
     try:
         from pyrekordbox.db6 import ContentCue, DjmdContent, DjmdCue
     except ImportError:
@@ -28,10 +33,11 @@ except ImportError:
     except ImportError:
         from pyrekordbox.db6.tables import DjmdPlaylist, DjmdSongPlaylist
 
-EXPECTED_PRIMING = 2112          # samples added by Apple AAC (qaac)
-FILE_TYPE_WAV, FILE_TYPE_M4A = 11, 4           # djmdContent.FileType codes
+EXPECTED_PRIMING = 2112  # samples added by Apple AAC (qaac)
+FILE_TYPE_WAV, FILE_TYPE_M4A = 11, 4  # djmdContent.FileType codes
 ANLZ_EXTENSIONS = ("DAT", "EXT", "2EX")
 NONE_LOOP = (None, -1, 0xFFFFFFFF)
+NUMBER_OF_BACKUPS_KEPT = 5  # newest master.db backups kept per backup folder
 
 
 def frame_of(milliseconds):
@@ -44,8 +50,7 @@ def run(command, **keyword_arguments):
 
 
 def ffprobe(path):
-    probe_result = run([ffmpeg_tools.executable("ffprobe"), "-v", "error", "-print_format", "json", "-show_streams", "-show_format", str(path)],
-            text=True, encoding="utf-8", errors="replace")
+    probe_result = run([ffmpeg_tools.executable("ffprobe"), "-v", "error", "-print_format", "json", "-show_streams", "-show_format", str(path)], text=True, encoding="utf-8", errors="replace")
     if probe_result.returncode != 0:
         raise RuntimeError(f"ffprobe failed for {path}: {probe_result.stderr.strip()[:200]}")
     return json.loads(probe_result.stdout)
@@ -68,6 +73,47 @@ def open_database(path, encryption_key):
     if encryption_key:
         keyword_arguments["key"] = encryption_key
     return RekordboxDatabase(**keyword_arguments)
+
+
+def database_credentials(arguments, environment):
+    """(master.db path, encryption key) from the command line, else from data/.env. Ends the script when SETUP was never run."""
+    database_path = arguments.database_path or environment.get("REKORDBOX_DATABASE_PATH")
+    encryption_key = arguments.encryption_key or environment.get("REKORDBOX_ENCRYPTION_KEY", "")
+    if not database_path:
+        sys.exit("Rekordbox database not set up: run SETUP again")
+    return database_path, encryption_key
+
+
+def credentials_from_env(environment):
+    """(master.db path, encryption key) from data/.env. Ends the script when SETUP was never run."""
+    database_path = environment.get("REKORDBOX_DATABASE_PATH")
+    if not database_path:
+        sys.exit("Rekordbox database not set up: run SETUP again")
+    return database_path, environment.get("REKORDBOX_ENCRYPTION_KEY", "")
+
+
+def find_share_directory(database, database_path):
+    """The Rekordbox share directory (ANLZ files) belonging to this master.db."""
+    known_share_directory = getattr(database, "_share_dir", None)
+    return Path(known_share_directory) if known_share_directory else Path(database_path).parent / "share"
+
+
+def backup_master_database(database_path, backup_directory):
+    """Copy master.db to backup_directory/master_<date>_<time>.db and keep only the newest NUMBER_OF_BACKUPS_KEPT copies. Call before writing."""
+    backup_directory.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(database_path, backup_directory / f"master_{datetime.now():%Y%m%d_%H%M%S}.db")
+    for old_backup in sorted(backup_directory.glob("master_*.db"))[:-NUMBER_OF_BACKUPS_KEPT]:
+        old_backup.unlink(missing_ok=True)
+
+
+def allow_commit_while_rekordbox_runs():
+    """Call before database.commit(): pyrekordbox refuses commits while Rekordbox runs, so that check is switched off. Also silences
+    pyrekordbox's warning about every playlist that is missing in masterPlaylists6.xml."""
+    if rekordbox_running():
+        import pyrekordbox.masterdb.database as masterdb_database
+
+        masterdb_database.get_rekordbox_pid = lambda: 0
+    logging.getLogger("pyrekordbox").setLevel(logging.ERROR)
 
 
 def share_directory_of(database, arguments):
@@ -129,8 +175,7 @@ def find_by_text(database, text):
     found_rows = [row for row in database.query(DjmdContent).filter(DjmdContent.FolderPath.ilike("%" + text.strip() + "%")).all() if not row.rb_local_deleted]
     if not found_rows:
         title = lowered_text.split(" - ", 1)[-1]
-        found_rows = [row for row in database.query(DjmdContent).filter(DjmdContent.Title.ilike("%" + title + "%")).all()
-                if not row.rb_local_deleted and lowered_text.split(" - ", 1)[0] in (artist_of(row) or "").lower() + " " + str(row.FolderPath).lower()]
+        found_rows = [row for row in database.query(DjmdContent).filter(DjmdContent.Title.ilike("%" + title + "%")).all() if not row.rb_local_deleted and lowered_text.split(" - ", 1)[0] in (artist_of(row) or "").lower() + " " + str(row.FolderPath).lower()]
     return found_rows
 
 

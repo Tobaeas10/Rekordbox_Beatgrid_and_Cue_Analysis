@@ -1,15 +1,16 @@
-"""Live progress table for predict_beatgrids.py (stdlib only; Windows 10/11 and macOS/Linux terminals).
+"""Live progress table for the grid / cue run (lib/beatgrid/grid_prediction.py, main/run_prediction_pipeline.py) (stdlib only; Windows 10/11 and macOS/Linux terminals).
 
 The table is drawn in the terminal's alternate screen and redrawn in place once per second, so it never scrolls away.
 Scrolling is done by the program itself: Up/Down, PgUp/PgDn (a page), Home/End (first/last row), F = follow the running tracks again; holding a key repeats it (OS key repeat);
 the mouse wheel works in terminals that map it to arrow keys on the alternate screen (Windows Terminal, macOS Terminal, iTerm2).
 When the run is over the alternate screen is left and the full final table is printed into the normal scrollback.
-Not a TTY (pipe, log file) or --plain: the caller prints plain log lines instead.
+Not a TTY (pipe, log file): the caller prints plain log lines instead.
 
 Row dict keys: n, file, status (queued|waiting|running|done|failed|skipped|timeout), t_start, secs, flag, note, bpm, nsec.
 Optional keys for the combined grid + cues run: stage ("grid"|"cues", shown while status is running; default "analyzing") and cues (cue count, or "-" when no cues
 were written for the song; as soon as one row has this key the table gets a "Cues" column).
 """
+
 import os
 import shutil
 import sys
@@ -22,7 +23,7 @@ try:
 except Exception:
     CHECK, ELL = "OK", "~"
 
-HEADERS = ("#", "Status", "File", "Flag", "Review note", "BPM", "Sections")
+HEADERS = ("#", "Status", "File", "Flag", "Check this", "BPM", "Sections")
 HEADERS_WITH_CUES = HEADERS + ("Cues",)
 
 
@@ -38,10 +39,10 @@ def fit(text, width):
 def status_text(row, now):
     status = row["status"]
     if status == "running":
-        return f"{row.get('stage', 'analyzing')} {int(now - row['t_start'])}s"
+        return f"{row.get('stage', 'finding grid')} {int(now - row['t_start'])}s"
     if status == "done":
         return f"{CHECK} ({row['secs']:.0f}s)"
-    return {"queued": "queued", "waiting": "waiting for RB", "failed": "FAILED", "skipped": "skipped", "timeout": "TIMEOUT"}[status]
+    return {"queued": "queued", "waiting": "waiting for Rekordbox", "failed": "FAILED", "skipped": "skipped", "timeout": "TIMEOUT"}[status]
 
 
 def widths(rows, total_width):
@@ -64,8 +65,7 @@ def row_line(cells, column_widths):
 
 
 def cells_of(row, now):
-    return [row["n"], status_text(row, now), row["file"], row.get("flag", ""), row.get("note", ""),
-            f"{row['bpm']:.2f}" if row.get("bpm") else "", row.get("nsec") or ""] + ([row.get("cues", "")] if "cues" in row else [])
+    return [row["n"], status_text(row, now), row["file"], row.get("flag", ""), row.get("note", ""), f"{row['bpm']:.2f}" if row.get("bpm") else "", row.get("nsec") or ""] + ([row.get("cues", "")] if "cues" in row else [])
 
 
 def table_lines(rows, total_width, now):
@@ -95,8 +95,7 @@ def footer_lines(rows, jobs, start_time, now):
     review_count = sum(1 for row in rows if row.get("flag"))
     finished_count = done_count + failed_count + sum(1 for row in rows if row["status"] == "skipped")
     elapsed_seconds = int(now - start_time)
-    return [f"Done {done_count}/{len(rows)} ({100 * done_count // max(1, len(rows))}%)   running {running_count}   failed {failed_count}   review {review_count}   "
-            f"elapsed {elapsed_seconds // 60}:{elapsed_seconds % 60:02d}   estimated time left: {eta_text(rows, jobs, now)}"]
+    return [f"Done {done_count}/{len(rows)} ({100 * done_count // max(1, len(rows))}%)   running {running_count}   failed {failed_count}   review {review_count}   " f"elapsed {elapsed_seconds // 60}:{elapsed_seconds % 60:02d}   estimated time left: {eta_text(rows, jobs, now)}"]
 
 
 class Live:
@@ -115,6 +114,7 @@ class Live:
         else:
             import termios
             import tty
+
             self._fd = sys.stdin.fileno()
             self._old = termios.tcgetattr(self._fd)
             tty.setcbreak(self._fd)
@@ -129,6 +129,7 @@ class Live:
         sys.stdout.flush()
         if self._old is not None:
             import termios
+
             termios.tcsetattr(self._fd, termios.TCSADRAIN, self._old)
         self.on = False
 
@@ -136,6 +137,7 @@ class Live:
         pressed_keys = []
         if os.name == "nt":
             import msvcrt
+
             while msvcrt.kbhit():
                 character = msvcrt.getwch()
                 if character in ("\xe0", "\x00"):
@@ -144,17 +146,18 @@ class Live:
                     pressed_keys.append("follow" if character in "fF" else None)
         else:
             import select
+
             while select.select([sys.stdin], [], [], 0)[0]:
                 text = os.read(self._fd, 32).decode("utf-8", "ignore")
                 if not text:
                     break
                 index = 0
                 while index < len(text):
-                    if text[index] == "\x1b" and text[index + 1:index + 2] in ("[", "O"):
+                    if text[index] == "\x1b" and text[index + 1 : index + 2] in ("[", "O"):
                         sequence_end = index + 2
                         while sequence_end < len(text) and not (text[sequence_end].isalpha() or text[sequence_end] == "~"):
                             sequence_end += 1
-                        escape_sequence = text[index + 2:sequence_end + 1]
+                        escape_sequence = text[index + 2 : sequence_end + 1]
                         pressed_keys.append({"A": "up", "B": "down", "H": "home", "F": "end", "5~": "pgup", "6~": "pgdn", "1~": "home", "4~": "end", "7~": "home", "8~": "end"}.get(escape_sequence))
                         index = sequence_end + 1
                     else:
@@ -168,7 +171,7 @@ class Live:
                 self.follow = True
                 continue
             self.follow = False
-            self.top += {"up": -1, "down": 1, "pgup": -page_size, "pgdn": page_size, "home": -10 ** 9, "end": 10 ** 9}.get(key, 0)
+            self.top += {"up": -1, "down": 1, "pgup": -page_size, "pgdn": page_size, "home": -(10**9), "end": 10**9}.get(key, 0)
 
     def render(self):
         now = time.time()
@@ -177,7 +180,7 @@ class Live:
         header_line, separator_line, body_lines, _ = table_lines(self.rows, line_width, now)
         footer = footer_lines(self.rows, self.jobs() if callable(self.jobs) else self.jobs, self.start_time, now)
         hint = "Up/Down: scroll   PgUp/PgDn: page   Home/End: first/last row   F: follow progress   Ctrl+C: stop (finished tracks are kept)"
-        header_lines = [line() if callable(line) else line for line in self.header]   # a header line may be a function, so it shows live values (e.g. the worker count)
+        header_lines = [line() if callable(line) else line for line in self.header]  # a header line may be a function, so it shows live values (e.g. the worker count)
         fixed_line_count = len(header_lines) + 2 + len(footer) + 2
         page_size = max(3, terminal_lines - fixed_line_count)
         self.handle(page_size)
@@ -186,10 +189,10 @@ class Live:
             first_active_index = active_indexes[0] if active_indexes else max(0, len(self.rows) - page_size)
             self.top = max(0, first_active_index - page_size // 3)
         self.top = max(0, min(self.top, max(0, len(self.rows) - page_size)))
-        visible_lines = body_lines[self.top:self.top + page_size]
+        visible_lines = body_lines[self.top : self.top + page_size]
         position_text = f" rows {self.top + 1}-{self.top + len(visible_lines)} of {len(self.rows)}" + ("" if self.follow else " (scrolled, F = follow)")
         screen_lines = header_lines + [header_line, separator_line] + visible_lines + [" " * 0] * (page_size - len(visible_lines)) + ["-" * min(line_width, len(separator_line))] + footer + [hint[:line_width], position_text]
-        sys.stdout.write("\x1b[H" + "".join(fit(line, line_width) + "\x1b[K\r\n" for line in screen_lines[:terminal_lines - 1]) + "\x1b[J")
+        sys.stdout.write("\x1b[H" + "".join(fit(line, line_width) + "\x1b[K\r\n" for line in screen_lines[: terminal_lines - 1]) + "\x1b[J")
         sys.stdout.flush()
 
 
@@ -200,6 +203,7 @@ def final_table(rows, width=None):
     header_line, separator_line, _, column_widths = table_lines(rows, width, now)
     out = [header_line, separator_line]
     import textwrap
+
     padding = " " * (1 + sum(column_widths[:4]) + 3 * 4)
     for row in rows:
         cells = cells_of(row, now)

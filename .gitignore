@@ -10,8 +10,10 @@ debug/
 __pycache__/
 *.pyc
 .idea/
+/Prediction Pipeline.*
 /Beatgrids and Cues.*
 /Beatgrids only.*
 /Cues only.*
 docs/
 *.zip
+data/models/genre/local/

@@ -1,4 +1,5 @@
 """Exports example tracks (audio + stored grid + cues) with ground truth for development. See ground_truth.py for the helpers."""
+
 import _bootstrap
 import argparse
 import json
@@ -13,7 +14,7 @@ from lib import paths
 from lib.paths import load_env
 from lib.rekordbox import database as rekordbox_database
 from lib.rekordbox.database import DjmdContent, DjmdCue, DjmdPlaylist, DjmdSongPlaylist, artist_of, find_by_path, find_by_text, norm_path, playlist_rows
-from lib.rekordbox.ground_truth import (EXTRA_TRACKS, MAIN_TRACK, OUT_DIR, PLAYLISTS, safe_name, read_pqtz, itunsmpb, linfit, fit_lattice, snap_fit, percentile, ground_truth, compare_grid, collect, describe, format_one_decimal, write_md, export)
+from lib.rekordbox.ground_truth import EXTRA_TRACKS, MAIN_TRACK, OUT_DIR, PLAYLISTS, safe_name, read_pqtz, itunsmpb, linfit, fit_lattice, snap_fit, percentile, ground_truth, compare_grid, collect, describe, format_one_decimal, write_md, export
 
 
 def main():
@@ -99,9 +100,7 @@ def main():
         track_data = describe(info, arguments.bpm_snap_tolerance)
         folder = output_folder / f"{label} - {safe_name(track_data['artist'] + ' - ' + track_data['title'], 60)}"
         ground_truth_grid, comparison = track_data["ground_truth"], track_data["rb_vs_ground_truth"]
-        line = (f"{label}: {track_data['artist']} - {track_data['title']} | RB bpm {track_data['rekordbox_bpm']} | "
-                + (f"cue grid {ground_truth_grid['bpm']:.3f} bpm | RB grid off by median {format_one_decimal(comparison['median'])} ms, worst {format_one_decimal(comparison['worst'])} ms"
-                   if ground_truth_grid and comparison else "no cue-based grid"))
+        line = f"{label}: {track_data['artist']} - {track_data['title']} | RB bpm {track_data['rekordbox_bpm']} | " + (f"cue grid {ground_truth_grid['bpm']:.3f} bpm | RB grid off by median {format_one_decimal(comparison['median'])} ms, worst {format_one_decimal(comparison['worst'])} ms" if ground_truth_grid and comparison else "no cue-based grid")
         print(line)
         summary.append(line)
         if not arguments.list_only:

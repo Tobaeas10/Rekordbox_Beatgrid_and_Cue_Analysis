@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 cue_export.py - export hot cues, memory cues and the stored beat grid of every track as ground truth for the
 cue predictor (see docs/handoff_cues.md). Read-only: nothing is written to Rekordbox. Rekordbox should be closed.
@@ -14,6 +13,7 @@ from the first PQTZ beat, interpolated on the stored grid), bar (beat relative t
 divided by 4), snap_ms (distance to the nearest grid beat), comment, color fields when present.
 Join key to the beat-features cache is the track id (beat_features/<id>.npz).
 """
+
 import argparse
 import bisect
 import json
@@ -21,7 +21,6 @@ import sys
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
-
 
 CUE_EXTRA_FIELDS = ("Color", "ColorTableIndex", "ActiveLoop", "BeatLoopSize", "CueSize")
 
@@ -77,12 +76,8 @@ def export_track(database, share, content, ground_truth, rekordbox_database, pla
         loop_end = cue_row.OutMsec if cue_row.OutMsec not in rekordbox_database.NONE_LOOP and cue_row.OutMsec >= 0 else None
         beat = beat_position(times, cue_row.InMsec)
         insert_index = bisect.bisect_left(times, cue_row.InMsec)
-        near = min(times[max(insert_index - 1, 0):insert_index + 1], key=lambda beat_time: abs(beat_time - cue_row.InMsec))
-        cue = dict(kind=kind, label=cue_label(kind),
-                   in_ms=int(cue_row.InMsec), out_ms=None if loop_end is None else int(loop_end),
-                   beat=None if beat is None else round(beat, 4),
-                   bar=None if beat is None else round((beat - first_bar) / 4.0, 4),
-                   snap_ms=int(cue_row.InMsec - near), comment=cue_row.Comment or "")
+        near = min(times[max(insert_index - 1, 0) : insert_index + 1], key=lambda beat_time: abs(beat_time - cue_row.InMsec))
+        cue = dict(kind=kind, label=cue_label(kind), in_ms=int(cue_row.InMsec), out_ms=None if loop_end is None else int(loop_end), beat=None if beat is None else round(beat, 4), bar=None if beat is None else round((beat - first_bar) / 4.0, 4), snap_ms=int(cue_row.InMsec - near), comment=cue_row.Comment or "")
         for field_name in CUE_EXTRA_FIELDS:
             field_value = getattr(cue_row, field_name, None)
             if field_value is not None:
@@ -91,13 +86,16 @@ def export_track(database, share, content, ground_truth, rekordbox_database, pla
     if not cues:
         return None, "no cues"
     cues.sort(key=lambda exported_cue: exported_cue["in_ms"])
-    row = dict(id=str(content.ID), name=f"{ground_truth.artist_of(content)} - {content.Title}", file=Path(content.FolderPath or "").name,
-               length_s=getattr(content, "Length", None), rb_bpm=(content.BPM or 0) / 100.0,
-               playlists=sorted(playlists_of.get(content.ID, [])),
-               grid=dict(n_beats=len(times), tempos_x100=tempos, first_ms=times[0], last_ms=times[-1],
-                         first_beat_in_bar=beats[0][0], first_bar_beat_idx=first_bar,
-                         multi_tempo=len(tempos) > 1),
-               cues=cues)
+    row = dict(
+        id=str(content.ID),
+        name=f"{ground_truth.artist_of(content)} - {content.Title}",
+        file=Path(content.FolderPath or "").name,
+        length_s=getattr(content, "Length", None),
+        rb_bpm=(content.BPM or 0) / 100.0,
+        playlists=sorted(playlists_of.get(content.ID, [])),
+        grid=dict(n_beats=len(times), tempos_x100=tempos, first_ms=times[0], last_ms=times[-1], first_beat_in_bar=beats[0][0], first_bar_beat_idx=first_bar, multi_tempo=len(tempos) > 1),
+        cues=cues,
+    )
     if len(tempos) > 1:
         row["grid"]["beat_times_ms"] = times
     return row, None
@@ -112,5 +110,3 @@ def playlist_map(database, ground_truth, rekordbox_database):
             continue
         playlists_by_content.setdefault(song_playlist.ContentID, set()).add(names[song_playlist.PlaylistID])
     return playlists_by_content
-
-

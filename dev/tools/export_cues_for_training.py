@@ -1,4 +1,5 @@
 """Exports every track's hot/memory cues relative to its stored grid (cues.jsonl, training labels for the cue models)."""
+
 import _bootstrap
 import argparse
 import json
@@ -9,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from lib import paths
-from lib.cues.cue_export import (CUE_EXTRA_FIELDS, cue_label, beat_position, grid_summary, export_track, playlist_map)
+from lib.cues.cue_export import CUE_EXTRA_FIELDS, cue_label, beat_position, grid_summary, export_track, playlist_map
 
 OUT = paths.DEBUG / "export_out"
 
@@ -73,9 +74,7 @@ def main():
 
     snap_distances.sort()
     snap_percentile = (lambda fraction: snap_distances[int(fraction * (len(snap_distances) - 1))]) if snap_distances else (lambda fraction: 0)
-    lines = [f"tracks checked {len(rows)}, exported {exported_count}, skipped {dict(skipped)}",
-             f"cue distance to nearest grid beat in ms (all cues): median {snap_percentile(.5)} p95 {snap_percentile(.95)} p99 {snap_percentile(.99)} max {snap_percentile(1)}",
-             "label sets per track (top 25):"]
+    lines = [f"tracks checked {len(rows)}, exported {exported_count}, skipped {dict(skipped)}", f"cue distance to nearest grid beat in ms (all cues): median {snap_percentile(.5)} p95 {snap_percentile(.95)} p99 {snap_percentile(.99)} max {snap_percentile(1)}", "label sets per track (top 25):"]
     lines += [f"  {count:5d}  {','.join(label_set)}" for label_set, count in kinds_per_track.most_common(25)]
     (OUT / "cues_summary.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))

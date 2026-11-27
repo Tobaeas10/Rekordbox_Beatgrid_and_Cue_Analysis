@@ -2,13 +2,14 @@
 Layout: file header "PMAI" (len_header @4, len_file @8), then tags [type 4][len_header 4][len_tag 4].
 PQTZ: len_header 24, bytes 12..19 kept as found, entry_count u32 @20, entries from 24, 8 bytes each (beat u16, tempo u16 = bpm*100, time u32 ms).
 Pure functions, never touch files. The extended PQT2 tag of .EXT files is not handled here."""
+
 import struct
 
 
 def iter_tags(data):
     offset = struct.unpack_from(">I", data, 4)[0]
     while offset + 12 <= len(data):
-        tag_type = bytes(data[offset:offset + 4]).decode("ascii", "replace")
+        tag_type = bytes(data[offset : offset + 4]).decode("ascii", "replace")
         header_length, tag_length = struct.unpack_from(">II", data, offset + 4)
         if tag_length < 12:
             break
@@ -40,11 +41,11 @@ def set_pqtz(data, beats):
     for tag_type, offset, header_length, tag_length in iter_tags(data):
         if tag_type != "PQTZ":
             continue
-        head = bytearray(data[offset:offset + 24])
+        head = bytearray(data[offset : offset + 24])
         struct.pack_into(">I", head, 8, 24 + 8 * len(beats))
         struct.pack_into(">I", head, 20, len(beats))
         body = b"".join(struct.pack(">HHI", beat_in_bar, tempo_times_100, milliseconds) for beat_in_bar, tempo_times_100, milliseconds in beats)
-        out = bytearray(data[:offset]) + head + body + bytearray(data[offset + tag_length:])
+        out = bytearray(data[:offset]) + head + body + bytearray(data[offset + tag_length :])
         struct.pack_into(">I", out, 8, len(out))
         return bytes(out)
     raise ValueError("no PQTZ tag")
@@ -53,8 +54,7 @@ def set_pqtz(data, beats):
 def roundtrip_ok(data, beats):
     """Dry run of the write: rebuild, parse back, compare, check structure and that other tags are untouched."""
     new = set_pqtz(data, beats)
-    same_other = [(tag_type, bytes(data[tag_offset:tag_offset + tag_length])) for tag_type, tag_offset, header_length, tag_length in iter_tags(data) if tag_type != "PQTZ"] == \
-                 [(tag_type, bytes(new[tag_offset:tag_offset + tag_length])) for tag_type, tag_offset, header_length, tag_length in iter_tags(new) if tag_type != "PQTZ"]
+    same_other = [(tag_type, bytes(data[tag_offset : tag_offset + tag_length])) for tag_type, tag_offset, header_length, tag_length in iter_tags(data) if tag_type != "PQTZ"] == [(tag_type, bytes(new[tag_offset : tag_offset + tag_length])) for tag_type, tag_offset, header_length, tag_length in iter_tags(new) if tag_type != "PQTZ"]
     return check_structure(new) and [tuple(beat) for beat in read_pqtz(new)] == [tuple(beat) for beat in beats] and same_other
 
 

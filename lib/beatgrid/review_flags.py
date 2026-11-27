@@ -1,15 +1,16 @@
 """Review flag per analysed track: decides whether the user should check the grid by hand (goes into the Rekordbox review playlist).
 Thresholds were calibrated on pooled cross-validation (dev/evaluation/review_queue_measurement.py, gross_failure_flag_study.py); loosen/tighten here."""
-TIMING_RAW_MS = 0.7      # learned fine-offset prediction magnitude (13% of tracks; misses ~6/23 timing failures)
-DOWNBEAT_MARGIN = 0.9    # p[decided] - best other phase score below this (9% of tracks; misses ~4/39 downbeat failures)
-FIT_RMS_MS = 5.0         # lattice fit rms (kick and snare disagree)
-PLAYLIST_NAME = "Beatgrid Review"   # legacy single playlist (kept for old state)
+
+TIMING_RAW_MS = 0.7  # learned fine-offset prediction magnitude (13% of tracks; misses ~6/23 timing failures)
+DOWNBEAT_MARGIN = 0.9  # p[decided] - best other phase score below this (9% of tracks; misses ~4/39 downbeat failures)
+FIT_RMS_MS = 5.0  # lattice fit rms (kick and snare disagree)
+PLAYLIST_NAME = "Beatgrid Review"  # legacy single playlist (kept for old state)
 PLAYLISTS = {"wrong": "Beatgrid: Likely Wrong", "uncertain": "Beatgrid: Uncertain"}
-DOWNBEAT_WRONG_MARGIN = 0.3   # margin below this: 89% of such tracks were wrong on the big library (in-sample caveat)
-ADV_DISAGREE_WRONG_MS = 4.0   # basic and advanced fine shift differ by at least this: likely wrong; >= ADV_DISAGREE_UNSURE_MS: uncertain
+DOWNBEAT_WRONG_MARGIN = 0.3  # margin below this: 89% of such tracks were wrong on the big library (in-sample caveat)
+ADV_DISAGREE_WRONG_MS = 4.0  # basic and advanced fine shift differ by at least this: likely wrong; >= ADV_DISAGREE_UNSURE_MS: uncertain
 ADV_DISAGREE_UNSURE_MS = 2.0
-PHASE_PBEST_UNSURE = 0.9      # phase ranker confidence below this: gross-failure signal (old reports: flags 5.4%, 40 of 87 gross failures, precision ~43%; none reaches 85% so it stays Uncertain)
-MIN_COVERAGE = 0.5            # tempo sections cover less than this fraction of the track (2% flagged, 47% precision on gross failures)
+PHASE_PBEST_UNSURE = 0.9  # phase ranker confidence below this: gross-failure signal (old reports: flags 5.4%, 40 of 87 gross failures, precision ~43%; none reaches 85% so it stays Uncertain)
+MIN_COVERAGE = 0.5  # tempo sections cover less than this fraction of the track (2% flagged, 47% precision on gross failures)
 
 
 def review_level(sections, level, assessment_notes, duration_seconds=None):
@@ -46,7 +47,8 @@ def review_level(sections, level, assessment_notes, duration_seconds=None):
             break
     downbeat_info = first_section.get("downbeat")
     if downbeat_info and downbeat_info.get("scores"):
-        scores = downbeat_info["scores"]; decided_phase = downbeat_info.get("q", 0)
+        scores = downbeat_info["scores"]
+        decided_phase = downbeat_info.get("q", 0)
         margin = scores[decided_phase] - max(score for index, score in enumerate(scores) if index != decided_phase)
         if margin < DOWNBEAT_WRONG_MARGIN:
             likely_wrong_reasons.append(f"downbeat very unsure (margin {margin:.2f})")

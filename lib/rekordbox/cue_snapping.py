@@ -1,9 +1,10 @@
 """Snap cues/loop ends to the beat grid (logic of snap_cues_to_grid.py). Pure functions on beat times and raw ANLZ bytes."""
+
 import bisect
 import struct
 
 from lib.rekordbox import anlz_files
-from lib.rekordbox.database import ContentCue, DjmdContent, DjmdCue  # noqa: F401  (re-exported for predict_beatgrids)
+from lib.rekordbox.database import ContentCue, DjmdContent, DjmdCue  # noqa: F401  (re-exported for lib/beatgrid/grid_prediction.py)
 
 
 def beats_from_dat(data):
